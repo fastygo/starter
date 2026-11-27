@@ -1,0 +1,213 @@
+package screens
+
+import (
+	c "github.com/ui8kit/codegen/generated/templ/compose"
+	"github.com/ui8kit/codegen/generated/templ/icons"
+	"github.com/ui8kit/codegen/generated/templ/ui/box"
+	"github.com/ui8kit/codegen/generated/templ/ui/button"
+	"github.com/ui8kit/codegen/generated/templ/ui/form"
+	"github.com/ui8kit/codegen/generated/templ/ui/image"
+	"github.com/ui8kit/codegen/generated/templ/ui/input"
+	"github.com/ui8kit/codegen/generated/templ/ui/label"
+	"github.com/ui8kit/codegen/generated/templ/ui/link"
+	"github.com/ui8kit/codegen/generated/templ/ui/text"
+	"github.com/ui8kit/codegen/generated/templ/ui/textarea"
+
+	"github.com/fastygo/starter/ui/blocks"
+)
+
+// HomeScreen is the landing page of every preset.
+templ HomeScreen(p Page, h Home) {
+	@Layout(p) {
+		@blocks.Hero(h.Hero)
+		@Wrap("flex flex-col gap-16 py-16") {
+			for _, s := range h.Sections {
+				@c.Stack(c.StackProps{Align: "stretch", Gap: "8"}) {
+					@blocks.SectionHeader(blocks.SectionHeaderProps{Title: s.Title, Lead: s.Lead, LinkLabel: s.LinkLabel, LinkHref: s.LinkHref})
+					@blocks.CardGrid(blocks.CardGridProps{Label: s.Label, Cards: s.Cards, Cols: s.Cols, EmptyText: p.T("list.empty"), NoImage: p.T("list.no_image")})
+				}
+			}
+			if h.ShowStore {
+				@c.Box(c.BoxProps{BoxProps: box.BoxProps{Class: "max-w-xl"}}) {
+					@blocks.ContactCard(p.contactCard())
+				}
+			}
+		}
+	}
+}
+
+// ListScreen is a section list (articles, cases, services, products).
+templ ListScreen(p Page, l List) {
+	@Layout(p) {
+		@Wrap("flex flex-col gap-8 py-12") {
+			@blocks.SectionHeader(blocks.SectionHeaderProps{Title: l.Title, Lead: l.Lead, As: "1"})
+			@blocks.CardGrid(blocks.CardGridProps{Label: l.Label, Cards: l.Cards, Cols: l.Cols, EmptyText: p.T("list.empty"), NoImage: p.T("list.no_image")})
+		}
+	}
+}
+
+// DetailScreen is an item page; products get the cart form and the store card.
+templ DetailScreen(p Page, d Detail) {
+	@Layout(p) {
+		@Wrap("py-12") {
+			@c.Link(c.LinkProps{Variant: "muted", Size: "sm", LinkProps: link.LinkProps{Href: d.BackHref}}) {
+				@icons.LucideIcon(icons.LucideIconProps{Name: "arrow-left"})
+				{ d.BackLabel }
+			}
+			@c.Grid(c.GridProps{Cols: "1", BoxProps: box.BoxProps{Class: detailGrid(d.Item.Product) + " mt-8 gap-12"}}) {
+				@c.Box(c.BoxProps{BoxProps: box.BoxProps{Tag: "article", Class: "flex min-w-0 flex-col gap-8"}}) {
+					@c.Stack(c.StackProps{Align: "stretch", Gap: "4"}) {
+						if d.Item.Date != "" {
+							@c.Text(c.TextProps{Size: "sm", TextProps: text.TextProps{Tag: "p", Class: "text-muted-foreground"}}) {
+								{ d.Item.Date }
+							}
+						}
+						@c.Title(c.TitleProps{As: "1", Size: "4xl", Weight: "bold", TextProps: text.TextProps{Class: "tracking-tight"}}) {
+							{ d.Item.Title }
+						}
+						if d.Item.Excerpt != "" {
+							@c.Text(c.TextProps{Size: "lg", TextProps: text.TextProps{Class: "text-muted-foreground"}}) {
+								{ d.Item.Excerpt }
+							}
+						}
+						if len(d.Item.Meta) > 0 {
+							@c.Box(c.BoxProps{BoxProps: box.BoxProps{Tag: "dl", Class: "flex flex-wrap gap-x-8 gap-y-2 text-sm"}}) {
+								for _, m := range d.Item.Meta {
+									@c.Box(c.BoxProps{BoxProps: box.BoxProps{Class: "flex gap-2"}}) {
+										@c.Box(c.BoxProps{BoxProps: box.BoxProps{Tag: "dt", Class: "text-muted-foreground"}}) {
+											{ m.Label }
+										}
+										@c.Box(c.BoxProps{BoxProps: box.BoxProps{Tag: "dd", Class: "font-semibold"}}) {
+											{ m.Value }
+										}
+									}
+								}
+							}
+						}
+					}
+					if d.Item.Image.Src != "" {
+						@c.Image(c.ImageProps{Aspect: "video", Fit: "cover", ImageProps: image.ImageProps{Src: d.Item.Image.Src, Alt: d.Item.Image.Alt, Width: "1600", Height: "900", Decoding: "async", Class: "w-full rounded bg-muted"}})
+					}
+					if d.Item.BodyHTML != "" {
+						@c.Box(c.BoxProps{BoxProps: box.BoxProps{Class: c.Rc("prose", map[string]string{"size": "lg", "width": "none"}), Attrs: templ.Attributes{"data-prose": "true"}}}) {
+							@templ.Raw(d.Item.BodyHTML)
+						}
+					}
+				}
+				if d.Item.Product {
+					@c.Stack(c.StackProps{Align: "stretch", Gap: "6", BoxProps: box.BoxProps{Tag: "aside", Class: "lg:sticky lg:top-8 lg:self-start"}}) {
+						@c.Card(c.CardProps{Variant: "default", BoxProps: box.BoxProps{Class: "gap-4"}}) {
+							@c.Text(c.TextProps{Size: "3xl", Weight: "bold"}) {
+								{ d.Item.Price }
+							}
+							if d.Item.InStock {
+								@c.Badge(c.BadgeProps{Variant: "secondary", TextProps: text.TextProps{Class: "self-start"}}) {
+									{ p.T("product.in_stock") }
+								}
+								@form.Form(form.FormProps{Method: "post", Action: "/cart/add", Class: "flex flex-col gap-4"}) {
+									@input.Input(input.InputProps{Type: "hidden", Name: "slug", Value: strPtr(d.Item.Slug)})
+									@c.Label(c.LabelProps{LabelProps: label.LabelProps{For: "qty"}}) {
+										{ p.T("cart.qty") }
+									}
+									@c.Input(c.InputProps{InputProps: input.InputProps{Type: "number", ID: "qty", Name: "qty", Value: strPtr("1"), Min: "1", Max: "99", Class: "w-24"}})
+									@c.Button(c.ButtonProps{Size: "lg", ButtonProps: button.ButtonProps{Type: "submit", Class: "w-full"}}) {
+										@icons.LucideIcon(icons.LucideIconProps{Name: "shopping-cart"})
+										@c.Inline(c.InlineProps{TextProps: text.TextProps{Class: "ml-2"}}) {
+											{ p.T("cart.add") }
+										}
+									}
+								}
+								if d.InCart > 0 {
+									@c.Link(c.LinkProps{Size: "sm", LinkProps: link.LinkProps{Href: "/cart"}}) {
+										{ p.T("cart.in_cart") + " " + itoa(d.InCart) }
+									}
+								}
+							} else {
+								@c.Badge(c.BadgeProps{Variant: "outline", TextProps: text.TextProps{Class: "self-start"}}) {
+									{ p.T("product.out_of_stock") }
+								}
+							}
+						}
+						@blocks.ContactCard(p.contactCard())
+					}
+				}
+			}
+		}
+	}
+}
+
+func detailGrid(product bool) string {
+	if product {
+		return "lg:grid-cols-[minmax(0,1fr)_20rem]"
+	}
+	return "max-w-3xl"
+}
+
+func strPtr(s string) *string { return &s }
+
+// ContactScreen is the corporate contact page: a lead form stored in the
+// leads collection (rate limited, honeypot field).
+templ ContactScreen(p Page, f ContactForm) {
+	@Layout(p) {
+		@Wrap("py-12") {
+			@c.Grid(c.GridProps{Cols: "1", BoxProps: box.BoxProps{Class: "gap-12 lg:grid-cols-2"}}) {
+				@c.Stack(c.StackProps{Align: "stretch", Gap: "4"}) {
+					@c.Title(c.TitleProps{As: "1", Size: "4xl", Weight: "bold"}) {
+						{ p.T("contact.title") }
+					}
+					@c.Text(c.TextProps{Size: "lg", TextProps: text.TextProps{Class: "text-muted-foreground"}}) {
+						{ p.T("contact.lead") }
+					}
+					if p.Site.Contact.Href != "" {
+						@c.Box(c.BoxProps{BoxProps: box.BoxProps{Class: "mt-4"}}) {
+							@blocks.ContactCard(p.contactCard())
+						}
+					}
+				}
+				if f.Sent {
+					@blocks.EmptyState(blocks.EmptyStateProps{Icon: "circle-check", Title: p.T("contact.sent_title"), Text: p.T("contact.sent_text"), ActionLabel: p.T("nav.home"), ActionHref: "/"})
+				} else {
+					@c.Card(c.CardProps{}) {
+						@form.Form(form.FormProps{Method: "post", Action: "/contact", Class: "flex flex-col gap-4"}) {
+							if f.Error != "" {
+								@c.Text(c.TextProps{Size: "sm", TextProps: text.TextProps{Class: "rounded bg-destructive/10 p-4 text-destructive", Attrs: templ.Attributes{"role": "alert"}}}) {
+									{ f.Error }
+								}
+							}
+							@c.Label(c.LabelProps{LabelProps: label.LabelProps{For: "lead-name"}}) {
+								{ p.T("contact.name") }
+							}
+							@c.Input(c.InputProps{InputProps: input.InputProps{ID: "lead-name", Name: "name", Value: strPtr(f.Name), Required: true, Attrs: templ.Attributes{"maxlength": "120", "autocomplete": "name"}}})
+							@c.Label(c.LabelProps{LabelProps: label.LabelProps{For: "lead-contact"}}) {
+								{ p.T("contact.reach") }
+							}
+							@c.Input(c.InputProps{InputProps: input.InputProps{ID: "lead-contact", Name: "contact", Value: strPtr(f.Contact), Required: true, Attrs: templ.Attributes{"maxlength": "200"}}})
+							@c.Label(c.LabelProps{LabelProps: label.LabelProps{For: "lead-message"}}) {
+								{ p.T("contact.message") }
+							}
+							@c.Textarea(c.TextareaProps{TextareaProps: textarea.TextareaProps{ID: "lead-message", Name: "message", Value: f.Message, Rows: "6", Class: "h-auto py-2", Attrs: templ.Attributes{"maxlength": "4000"}}})
+							@c.Box(c.BoxProps{BoxProps: box.BoxProps{Class: "hidden", Attrs: templ.Attributes{"aria-hidden": "true"}}}) {
+								@input.Input(input.InputProps{ID: "lead-website", Name: "website", Attrs: templ.Attributes{"tabindex": "-1", "autocomplete": "off"}})
+							}
+							@c.Text(c.TextProps{Size: "xs", TextProps: text.TextProps{Class: "text-muted-foreground"}}) {
+								{ p.T("contact.privacy") }
+							}
+							@c.Button(c.ButtonProps{Size: "lg", ButtonProps: button.ButtonProps{Type: "submit"}}) {
+								{ p.T("contact.send") }
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+// NotFoundScreen is the 404 page.
+templ NotFoundScreen(p Page) {
+	@Layout(p) {
+		@Wrap("py-16") {
+			@blocks.EmptyState(blocks.EmptyStateProps{Icon: "file-question-mark", Title: p.T("error.not_found"), Text: p.T("error.not_found_text"), ActionLabel: p.T("nav.home"), ActionHref: "/"})
+		}
+	}
+}

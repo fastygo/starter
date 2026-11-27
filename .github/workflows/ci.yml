@@ -1,0 +1,23 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.4"
+          cache: true
+      - name: build
+        run: CGO_ENABLED=0 go build -o bin/site ./cmd/site
+      - name: verify (gofmt, vet, test -race, govulncheck, templ diff)
+        run: ./scripts/verify.sh

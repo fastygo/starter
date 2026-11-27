@@ -1,0 +1,30 @@
+# Caddy terminates TLS and proxies to the site on loopback (or to the incus
+# container address). The PocketBase admin UI and API are never public:
+# Caddy answers 404 here, and the site itself also returns 404 for /_/ and
+# /api/* whenever a request carries forwarding headers.
+example.com {
+	encode zstd gzip
+
+	@pb path /_/* /_ /api/*
+	handle @pb {
+		respond 404
+	}
+
+	handle {
+		reverse_proxy 127.0.0.1:8090
+	}
+
+	header {
+		# the site sets HSTS itself in production; keep this as a fallback
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+	request_body {
+		max_size 10MB
+	}
+}
+
+www.example.com {
+	redir https://example.com{uri} permanent
+}

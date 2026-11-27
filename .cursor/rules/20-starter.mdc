@@ -1,0 +1,14 @@
+---
+description: Starter repository contracts (PocketBase + templ site)
+alwaysApply: true
+---
+
+Read `AGENTS.md` at the repository root before changing anything. Hard rules:
+
+- `/_/` and `/api/*` are never public (404 through proxies); production admin only via SSH tunnel.
+- Exactly one contact button (settings.contact_url, schemes https/mailto/tel) on the order page and seller card.
+- Orders are never stored; the cart is a cookie, prices come from the database.
+- Schema changes only through new files in `internal/migrations/`.
+- Templates get `internal/view` models, text comes from `ui/dict/en.json`, UI is built from UI8Kit primitives.
+- Commit generated `*_templ.go` and `internal/web/static/app.css`; `make verify` must pass.
+- No secrets in git; demo seed is local only.

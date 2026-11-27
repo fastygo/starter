@@ -18,9 +18,9 @@ import (
 	"github.com/ui8kit/codegen/generated/templ/ui/textarea"
 )
 
-// OrderPanel shows the order request message and the Copy button. The
-// message is filled by the server (form post) and live by app.js from the
-// template, which carries [[name]], [[contact]] and [[note]] placeholders.
+// OrderPanel shows the order request message and the Copy button. app.js
+// builds the text in the browser from the cart and the buyer fields; the
+// data-msg-* attributes carry the dictionary words of the message.
 func OrderPanel(p OrderPanelProps) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -135,7 +135,10 @@ func OrderPanel(p OrderPanelProps) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = c.Textarea(c.TextareaProps{TextareaProps: textarea.TextareaProps{ID: "order-message", Name: "message", Rows: "12", ReadOnly: true, Value: p.Message, Class: "h-auto py-2 font-mono text-sm", Attrs: templ.Attributes{"data-template": p.Template}}}).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = c.Textarea(c.TextareaProps{TextareaProps: textarea.TextareaProps{ID: "order-message", Name: "message", Rows: "12", ReadOnly: true, Class: "h-auto py-2 font-mono text-sm", Attrs: templ.Attributes{
+				"data-msg-greeting": p.Greeting, "data-msg-items": p.Items, "data-msg-total": p.Total,
+				"data-msg-name": p.Name, "data-msg-contact": p.Contact, "data-msg-note": p.Note,
+			}}}).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -170,7 +173,7 @@ func OrderPanel(p OrderPanelProps) templ.Component {
 					var templ_7745c5c3_Var11 string
 					templ_7745c5c3_Var11, templ_7745c5c3_Err = templ.JoinStringErrs(p.CopyLabel)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `ui/blocks/order-panel.templ`, Line: 31, Col: 17}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `ui/blocks/order-panel.templ`, Line: 34, Col: 17}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var11))
 					if templ_7745c5c3_Err != nil {

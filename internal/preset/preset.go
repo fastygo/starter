@@ -130,8 +130,9 @@ func Find(name, collection string) (Section, bool) {
 	return Section{}, false
 }
 
-// HasLeads reports whether the preset has the contact form (stored leads).
-func HasLeads(name string) bool { return name == Corporate }
+// HasContactPage reports whether the preset has a /contact page (the one
+// contact button with the about text; nothing is collected).
+func HasContactPage(name string) bool { return name == Corporate }
 
 // HasCart reports whether the preset has the cart and the order request page.
 func HasCart(name string) bool { return name == Shop }

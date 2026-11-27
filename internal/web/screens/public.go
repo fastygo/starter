@@ -39,16 +39,6 @@ type Detail struct {
 	Item      view.Detail
 	BackHref  string
 	BackLabel string
-	InCart    int
-}
-
-// ContactForm is the corporate contact page state.
-type ContactForm struct {
-	Name    string
-	Contact string
-	Message string
-	Sent    bool
-	Error   string
 }
 
 func itoa(n int) string { return strconv.Itoa(n) }

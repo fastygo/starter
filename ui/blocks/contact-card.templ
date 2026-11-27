@@ -9,7 +9,7 @@ import (
 )
 
 func contactAttrs(p ContactCardProps) templ.Attributes {
-	a := templ.Attributes{"data-contact": "true", "rel": "noopener noreferrer"}
+	a := templ.Attributes{"data-contact": "true"}
 	if p.ButtonID != "" {
 		a["id"] = p.ButtonID
 	}
@@ -23,8 +23,9 @@ func contactAttrs(p ContactCardProps) templ.Attributes {
 }
 
 // ContactCard is the store card: brand, about and the ONE contact button
-// (the link the seller set in the cabinet). Never add a second button here
-// or next to it; the owner wants the seller to pick one real channel.
+// (link, text, variant, size and new-window flag set in the cabinet). Never
+// add a second button here or next to it; the owner wants the seller to
+// pick one real channel. A new window always gets rel="noopener noreferrer".
 templ ContactCard(p ContactCardProps) {
 	@c.Block(c.BlockProps{BoxProps: box.BoxProps{Tag: "aside", Class: "flex flex-col gap-4 rounded bg-card p-6 inset-ring inset-ring-border", Attrs: templ.Attributes{"aria-label": p.Title}}}) {
 		@c.Group(c.GroupProps{Gap: "2"}) {
@@ -44,7 +45,7 @@ templ ContactCard(p ContactCardProps) {
 			}
 		}
 		if p.Href != "" {
-			@c.LinkButton(c.LinkButtonProps{Size: "lg", LinkProps: link.LinkProps{Href: p.Href, External: true, Class: "w-full", Attrs: contactAttrs(p)}}) {
+			@c.LinkButton(c.LinkButtonProps{Variant: p.Variant, Size: p.Size, LinkProps: link.LinkProps{Href: p.Href, External: p.NewWindow, Class: "w-full", Attrs: contactAttrs(p)}}) {
 				@icons.LucideIcon(icons.LucideIconProps{Name: "send"})
 				@c.Inline(c.InlineProps{TextProps: text.TextProps{Class: "ml-2"}}) {
 					{ p.ButtonLabel }

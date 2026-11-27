@@ -58,16 +58,6 @@ func upContent(app core.App) error {
 		contentCollection("products", &core.NumberField{Name: "price", OnlyInt: true, Min: ptr(0.0)}, &core.BoolField{Name: "in_stock"}),
 	}
 
-	leads := core.NewBaseCollection("leads")
-	leads.Fields.Add(
-		text("name", true, 120),
-		text("contact", true, 200),
-		text("message", false, 4000),
-		&core.SelectField{Name: "status", MaxSelect: 1, Values: []string{"new", "done"}},
-	)
-	timestamps(leads)
-	cols = append(cols, leads)
-
 	settings := core.NewBaseCollection("settings")
 	settings.Fields.Add(
 		&core.SelectField{Name: "preset", Required: true, MaxSelect: 1, Values: []string{"blog", "corporate", "shop"}},
@@ -91,7 +81,7 @@ func upContent(app core.App) error {
 }
 
 func downContent(app core.App) error {
-	for _, name := range []string{"settings", "leads", "products", "services", "cases", "articles"} {
+	for _, name := range []string{"settings", "products", "services", "cases", "articles"} {
 		c, err := app.FindCollectionByNameOrId(name)
 		if err != nil {
 			continue

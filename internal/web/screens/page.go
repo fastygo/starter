@@ -51,7 +51,7 @@ func (p Page) lang() string {
 func (p Page) header() blocks.HeaderProps {
 	return blocks.HeaderProps{
 		Brand: p.Site.Brand, HomeHref: "/", Nav: p.Site.Nav, NavLabel: p.T("nav.label"), MenuLabel: p.T("nav.menu"),
-		ShowCart: p.Site.HasCart, CartLabel: p.T("cart.title") + " (" + strconv.Itoa(p.Site.CartCount) + ")", CartHref: "/cart", CartCount: p.Site.CartCount,
+		ShowCart: p.Site.HasCart, CartLabel: p.T("cart.title"), CartHref: "/cart",
 		Cabinet: view.NavLink{Label: p.T("nav.cabinet"), Href: "/cabinet"},
 	}
 }
@@ -68,13 +68,14 @@ func (p Page) contactCard() blocks.ContactCardProps {
 	return blocks.ContactCardProps{
 		Title: p.T("store.title"), Brand: p.Site.Brand, About: p.Site.About,
 		ButtonLabel: p.contactLabel(), Href: p.Site.Contact.Href, Prefill: p.Site.Contact.Prefill,
+		Variant: p.Site.Contact.Variant, Size: p.Site.Contact.Size, NewWindow: p.Site.Contact.NewWindow,
 		EmptyText: p.T("store.no_contact"),
 	}
 }
 
 func (p Page) contactLabel() string {
 	if p.Site.Contact.Label != "" {
-		return p.T("store.contact_via") + " " + p.Site.Contact.Label
+		return p.Site.Contact.Label
 	}
 	return p.T("store.contact")
 }

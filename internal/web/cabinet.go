@@ -30,7 +30,6 @@ func (s *Server) registerCabinet(r *Router) {
 	r.GET("/cabinet", s.user(s.dashboard))
 	r.GET("/cabinet/settings", s.user(s.settingsPage))
 	r.POST("/cabinet/settings", s.post(s.user(s.settingsPost)))
-	r.GET("/cabinet/leads", s.user(s.leads))
 	r.GET("/cabinet/{section}", s.user(s.sectionList))
 	r.GET("/cabinet/{section}/new", s.user(s.editPage))
 	r.POST("/cabinet/{section}/new", s.post(s.user(s.editPost)))
@@ -82,9 +81,6 @@ func (s *Server) cabinetPage(e *core.RequestEvent, st content.Settings, title st
 	for _, sec := range preset.Sections(st.Preset) {
 		href := "/cabinet/" + sec.Collection
 		nav = append(nav, view.NavLink{Label: s.t(sec.Label), Href: href, Icon: sec.Icon, Current: strings.HasPrefix(cur, href)})
-	}
-	if preset.HasLeads(st.Preset) {
-		nav = append(nav, view.NavLink{Label: s.t("section.leads"), Href: "/cabinet/leads", Icon: "inbox", Current: cur == "/cabinet/leads"})
 	}
 	if p.User != nil && p.User.Admin {
 		nav = append(nav, view.NavLink{Label: s.t("settings.title"), Href: "/cabinet/settings", Icon: "settings", Current: cur == "/cabinet/settings"})
@@ -148,10 +144,6 @@ func (s *Server) dashboard(e *core.RequestEvent) error {
 			return s.fail(e, err)
 		}
 		stats = append(stats, view.Stat{Label: s.t(sec.Label), Value: strconv.FormatInt(n, 10), Href: "/cabinet/" + sec.Collection, Icon: sec.Icon})
-	}
-	if preset.HasLeads(st.Preset) {
-		n, _ := s.App.CountRecords("leads")
-		stats = append(stats, view.Stat{Label: s.t("section.leads"), Value: strconv.FormatInt(n, 10), Href: "/cabinet/leads", Icon: "inbox"})
 	}
 	p := s.cabinetPage(e, st, s.t("cabinet.dashboard"))
 	return s.render(e, http.StatusOK, p, screens.DashboardScreen(p, stats))
@@ -407,7 +399,12 @@ func (s *Server) settingsPage(e *core.RequestEvent) error {
 }
 
 func settingsForm(st content.Settings) screens.SettingsForm {
-	return screens.SettingsForm{Brand: st.Brand, Tagline: st.Tagline, About: st.About, ContactLabel: st.ContactLabel, ContactURL: st.ContactURL, Currency: st.Currency, Lang: st.Lang, Preset: st.Preset}
+	return screens.SettingsForm{
+		Brand: st.Brand, Tagline: st.Tagline, About: st.About,
+		ContactLabel: st.ContactLabel, ContactURL: st.ContactURL,
+		ContactVariant: st.ContactVariant, ContactSize: st.ContactSize, ContactNewWindow: st.ContactNewWindow,
+		Currency: st.Currency, Lang: st.Lang, Preset: st.Preset,
+	}
 }
 
 func (s *Server) settingsPost(e *core.RequestEvent) error {
@@ -421,6 +418,9 @@ func (s *Server) settingsPost(e *core.RequestEvent) error {
 	next.About = limit(e.Request.FormValue("about"), 2000)
 	next.ContactLabel = limit(e.Request.FormValue("contact_label"), 40)
 	next.ContactURL = limit(e.Request.FormValue("contact_url"), 500)
+	next.ContactVariant = e.Request.FormValue("contact_variant")
+	next.ContactSize = e.Request.FormValue("contact_size")
+	next.ContactNewWindow = e.Request.FormValue("contact_new_window") != ""
 	next.Currency = limit(e.Request.FormValue("currency"), 3)
 	next.Lang = limit(e.Request.FormValue("lang"), 8)
 	var err error
@@ -442,23 +442,4 @@ func (s *Server) settingsPost(e *core.RequestEvent) error {
 	form := settingsForm(next)
 	form.Preset = st.Preset
 	return s.render(e, http.StatusUnprocessableEntity, p, screens.SettingsScreen(p, form))
-}
-
-// leads (corporate)
-
-func (s *Server) leads(e *core.RequestEvent) error {
-	st := s.settings()
-	if !preset.HasLeads(st.Preset) {
-		return s.notFound(e)
-	}
-	recs, err := s.App.FindRecordsByFilter("leads", "", "-created", 500, 0)
-	if err != nil {
-		return s.fail(e, err)
-	}
-	out := make([]view.Lead, 0, len(recs))
-	for _, r := range recs {
-		out = append(out, view.Lead{Name: r.GetString("name"), Contact: r.GetString("contact"), Message: r.GetString("message"), Date: st.Date(r.GetDateTime("created").Time())})
-	}
-	p := s.cabinetPage(e, st, s.t("section.leads"))
-	return s.render(e, http.StatusOK, p, screens.LeadsScreen(p, out))
 }

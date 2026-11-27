@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # The gate before every commit and in CI. Needs only Go (and git).
+# gofmt, vet, test -race, govulncheck, templ diff, privacy check.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -33,5 +34,8 @@ fi
 if [ -n "$(git ls-files --others --exclude-standard -- '*_templ.go')" ]; then
   echo "new *_templ.go files are not committed:"; git ls-files --others --exclude-standard -- '*_templ.go'; exit 1
 fi
+
+step "privacy check (PRIVACY.md)"
+./scripts/privacy-check.sh
 
 step "ok"

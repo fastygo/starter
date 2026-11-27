@@ -9,7 +9,7 @@ UNAME_S := $(shell uname -s | tr '[:upper:]' '[:lower:]' | sed 's/darwin/macos/'
 UNAME_M := $(shell uname -m | sed 's/x86_64/x64/;s/aarch64/arm64/')
 TAILWIND := bin/tailwindcss
 
-.PHONY: run build generate css test verify clean
+.PHONY: run build generate css test verify privacy clean
 
 run: ## local demo with seed data (never use in production)
 	go run ./cmd/site dev --preset $(PRESET) --http $(HTTP)
@@ -31,8 +31,11 @@ css: $(TAILWIND) ## rebuild internal/web/static/app.css (commit the result)
 test:
 	go test -race ./...
 
-verify: ## gofmt, vet, test -race, govulncheck, templ diff
+verify: ## gofmt, vet, test -race, govulncheck, templ diff, privacy check
 	./scripts/verify.sh
+
+privacy: ## the privacy-by-design gate alone (PRIVACY.md)
+	./scripts/privacy-check.sh
 
 clean:
 	rm -rf bin pb_data

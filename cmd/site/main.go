@@ -18,6 +18,7 @@ import (
 	"github.com/fastygo/starter/internal/config"
 	"github.com/fastygo/starter/internal/i18n"
 	_ "github.com/fastygo/starter/internal/migrations" // schema
+	"github.com/fastygo/starter/internal/privacy"
 	"github.com/fastygo/starter/internal/web"
 	"github.com/fastygo/starter/ui/dict"
 )
@@ -47,6 +48,10 @@ func main() {
 		if !cfg.Production {
 			log.Print("site: development mode (SITE_ENV is not production): no HSTS, cookies without Secure")
 		}
+		if err := privacy.ApplyLogSettings(se.App, cfg.AccessLog); err != nil {
+			return err
+		}
+		log.Printf("site: access log %s (SITE_ACCESS_LOG; see PRIVACY.md)", cfg.AccessLog)
 		web.New(se.App, cfg, words).Register(se.Router)
 		return se.Next()
 	})

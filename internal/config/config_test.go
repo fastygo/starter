@@ -38,3 +38,18 @@ func TestPreset(t *testing.T) {
 		t.Fatalf("got %q %v", c.Preset, err)
 	}
 }
+
+func TestAccessLogDefaultsOff(t *testing.T) {
+	c, err := Load(func(string) string { return "" })
+	if err != nil || c.AccessLog != AccessLogOff || DefaultAccessLog != AccessLogOff {
+		t.Fatalf("access log default = %q, %v", c.AccessLog, err)
+	}
+	if _, err := Load(func(k string) string {
+		if k == EnvAccessLog {
+			return "verbose"
+		}
+		return ""
+	}); err == nil {
+		t.Fatal("unknown SITE_ACCESS_LOG accepted")
+	}
+}

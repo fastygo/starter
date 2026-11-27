@@ -114,7 +114,7 @@ func TestPresetsSmoke(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			s := newSite(t, name)
 			st, _ := content.LoadSettings(s.app)
-			paths := []string{"/", "/robots.txt", "/sitemap.xml", "/healthz", "/cabinet/login"}
+			paths := []string{"/", "/robots.txt", "/sitemap.xml", "/healthz"}
 			for _, sec := range preset.Sections(name) {
 				paths = append(paths, sec.Path)
 				cards, err := content.List(s.app, sec, st, 1)
@@ -123,25 +123,41 @@ func TestPresetsSmoke(t *testing.T) {
 				}
 				paths = append(paths, cards[0].Href)
 			}
-			if preset.HasLeads(name) {
+			if preset.HasContactPage(name) {
 				paths = append(paths, "/contact")
 			}
 			if preset.HasCart(name) {
-				paths = append(paths, "/cart", "/checkout")
+				paths = append(paths, "/cart")
 			}
 			for _, p := range paths {
 				rec := s.get(p)
 				if rec.Code != http.StatusOK {
 					t.Fatalf("GET %s = %d", p, rec.Code)
 				}
+				assertPrivate(t, p, rec)
 				if strings.HasPrefix(rec.Header().Get("Content-Type"), "text/html") {
 					assertCSP(t, p, rec)
 				}
 			}
 			for _, p := range []string{"/nope", "/products/missing"} {
-				if rec := s.get(p); rec.Code != http.StatusNotFound {
+				rec := s.get(p)
+				if rec.Code != http.StatusNotFound {
 					t.Fatalf("GET %s = %d, want 404", p, rec.Code)
 				}
+				assertPrivate(t, p, rec)
+			}
+			// the cabinet sign-in page sets no cookie either (only signing in does)
+			if rec := s.get("/cabinet/login"); rec.Code != http.StatusOK || len(rec.Result().Cookies()) != 0 {
+				t.Fatalf("GET /cabinet/login = %d, cookies %v", rec.Code, rec.Result().Cookies())
+			}
+			// no public route accepts a post: visitors cannot send data
+			for _, p := range []string{"/", "/contact", "/cart", "/cart/add", "/cart/update", "/checkout", "/products/ceramic-mug"} {
+				if rec := s.do("POST", p, form(url.Values{"name": {"x"}, "slug": {"ceramic-mug"}}), nil); rec.Code < 400 {
+					t.Fatalf("POST %s = %d, want an error", p, rec.Code)
+				}
+			}
+			if _, err := s.app.FindCollectionByNameOrId("leads"); err == nil {
+				t.Fatal("the leads collection must not exist")
 			}
 			// sections of other presets are 404
 			for _, col := range preset.ContentCollections {
@@ -158,7 +174,51 @@ func TestPresetsSmoke(t *testing.T) {
 	}
 }
 
-var nonceRe = regexp.MustCompile(`<script nonce="([^"]+)"`)
+var (
+	nonceRe = regexp.MustCompile(`<script nonce="([^"]+)"`)
+	tagRe   = regexp.MustCompile(`<([a-zA-Z][a-zA-Z0-9-]*)\b([^>]*)>`)
+	attrRe  = regexp.MustCompile(`\b(src|srcset|href|action|formaction|poster|data|content)="([^"]*)"`)
+	blankRe = regexp.MustCompile(`target="_blank"`)
+	relRe   = regexp.MustCompile(`rel="([^"]*)"`)
+)
+
+// assertPrivate is the privacy-by-design contract of every public page: no
+// cookie, no form, nothing loaded from another host (only plain <a> links
+// may point elsewhere), and every new-window link is noopener noreferrer.
+func assertPrivate(t *testing.T, p string, rec *httptest.ResponseRecorder) {
+	t.Helper()
+	if v := rec.Header().Values("Set-Cookie"); len(v) != 0 {
+		t.Fatalf("%s sets cookies: %v", p, v)
+	}
+	body := rec.Body.String()
+	if strings.Contains(body, "<form") {
+		t.Fatalf("%s has a form; public pages collect nothing", p)
+	}
+	for _, m := range tagRe.FindAllStringSubmatch(body, -1) {
+		tag, attrs := strings.ToLower(m[1]), m[2]
+		if blankRe.MatchString(attrs) {
+			r := relRe.FindStringSubmatch(attrs)
+			if r == nil || !strings.Contains(r[1], "noopener") || !strings.Contains(r[1], "noreferrer") {
+				t.Fatalf("%s: target=_blank without rel=noopener noreferrer: %s", p, m[0])
+			}
+		}
+		if tag == "a" {
+			continue
+		}
+		for _, a := range attrRe.FindAllStringSubmatch(attrs, -1) {
+			v := strings.TrimSpace(a[2])
+			if a[1] == "content" && !strings.Contains(v, "://") {
+				continue
+			}
+			if strings.HasPrefix(v, "//") || ((strings.HasPrefix(v, "http://") || strings.HasPrefix(v, "https://")) && !strings.HasPrefix(v, "http://example.com")) {
+				t.Fatalf("%s: <%s> references another host: %s", p, tag, m[0])
+			}
+		}
+	}
+	if csp := rec.Header().Get("Content-Security-Policy"); csp != "" && !strings.Contains(csp, "default-src 'self'") {
+		t.Fatalf("%s: CSP %q", p, csp)
+	}
+}
 
 func assertCSP(t *testing.T, p string, rec *httptest.ResponseRecorder) {
 	t.Helper()
@@ -205,43 +265,67 @@ func TestAdminAndAPIHidden(t *testing.T) {
 	}
 }
 
-func TestShopOrderRequest(t *testing.T) {
+func TestShopCartIsBrowserOnly(t *testing.T) {
 	s := newSite(t, preset.Shop)
-	rec := s.do("POST", "/cart/add", form(url.Values{"slug": {"ceramic-mug"}, "qty": {"2"}}), nil)
-	if rec.Code != http.StatusSeeOther {
-		t.Fatalf("add = %d", rec.Code)
-	}
-	cart := cookie(rec, "site_cart")
-	if cart == nil || cart.Value != "ceramic-mug:2" || !cart.HttpOnly {
-		t.Fatalf("cart cookie %+v", cart)
-	}
-	// out of stock and unknown products are refused
-	if rec := s.do("POST", "/cart/add", form(url.Values{"slug": {"scented-candle"}}), nil); rec.Code != http.StatusNotFound {
-		t.Fatalf("out of stock add = %d", rec.Code)
-	}
-	// cross-site posts are refused
-	if rec := s.do("POST", "/cart/add", form(url.Values{"slug": {"ceramic-mug"}}), map[string]string{"Sec-Fetch-Site": "cross-site"}); rec.Code != http.StatusForbidden {
-		t.Fatalf("cross-site add = %d", rec.Code)
-	}
-	page := s.get("/cart", cart).Body.String()
-	if !strings.Contains(page, "Ceramic mug") || !strings.Contains(page, "$36") {
-		t.Fatal("cart page misses the line or total")
-	}
-	rec = s.do("POST", "/checkout", form(url.Values{"name": {"Ann"}, "contact": {"@ann"}, "note": {"Gift wrap"}}), nil, cart)
+	rec := s.get("/cart")
 	body := rec.Body.String()
-	for _, want := range []string{"1. Ceramic mug x 2 ($18) = $36", "Total: $36", "Name: Ann", "Contact: @ann", "Comment: Gift wrap", `id="copy-order"`} {
+	assertPrivate(t, "/cart", rec)
+	// the catalog carries database prices; out-of-stock products are absent
+	for _, want := range []string{`<script id="cart-catalog" type="application/json">`, `"ceramic-mug":{"title":"Ceramic mug","href":"/products/ceramic-mug","price":1800`, `id="order-message"`, `id="copy-order"`, `data-msg-greeting="Hello, Northwind Goods! I would like to order:"`} {
 		if !strings.Contains(body, want) {
-			t.Fatalf("checkout misses %q", want)
+			t.Fatalf("cart page misses %q", want)
 		}
 	}
+	if strings.Contains(body, `"scented-candle"`) {
+		t.Fatal("out-of-stock product in the cart catalog")
+	}
 	if n := strings.Count(body, `data-contact="true"`); n != 1 {
-		t.Fatalf("checkout has %d contact buttons, want exactly 1", n)
+		t.Fatalf("cart page has %d contact buttons, want exactly 1", n)
 	}
-	if !strings.Contains(body, `href="mailto:hello@example.com?subject=`) {
-		t.Fatal("mailto contact must carry the message")
+	if !strings.Contains(body, `href="mailto:hello@example.com"`) {
+		t.Fatal("contact button must use the settings link")
 	}
-	if n, _ := s.app.CountRecords("leads"); n != 0 {
-		t.Fatal("orders must not be stored")
+	// the product page: add-to-cart is a JS button, one contact button
+	rec = s.get("/products/ceramic-mug")
+	assertPrivate(t, "/products/ceramic-mug", rec)
+	body = rec.Body.String()
+	if !strings.Contains(body, `data-add-to-cart="ceramic-mug"`) || strings.Count(body, `data-contact="true"`) != 1 {
+		t.Fatal("product page: add-to-cart button or the single contact button missing")
+	}
+}
+
+func TestContactButtonSettings(t *testing.T) {
+	s := newSite(t, preset.Shop)
+	st, _ := content.LoadSettings(s.app)
+	st.ContactURL, st.ContactLabel = "https://t.me/northwind", "Write in Telegram"
+	st.ContactVariant, st.ContactSize, st.ContactNewWindow = "outline", "sm", true
+	if err := content.SaveSettings(s.app, st); err != nil {
+		t.Fatal(err)
+	}
+	link := regexp.MustCompile(`<a [^>]*data-contact="true"[^>]*>`)
+	for _, p := range []string{"/cart", "/products/ceramic-mug", "/"} {
+		body := s.get(p).Body.String()
+		tags := link.FindAllString(body, -1)
+		if len(tags) != 1 {
+			t.Fatalf("%s: %d contact buttons, want 1", p, len(tags))
+		}
+		a := tags[0]
+		for _, want := range []string{`href="https://t.me/northwind"`, `target="_blank"`, `rel="noopener noreferrer"`, "inset-ring-border", "h-8"} {
+			if !strings.Contains(a, want) {
+				t.Fatalf("%s: contact button %s misses %q", p, a, want)
+			}
+		}
+		if !strings.Contains(body, "Write in Telegram") {
+			t.Fatalf("%s: button text missing", p)
+		}
+	}
+	st.ContactNewWindow, st.ContactVariant, st.ContactSize = false, "nonsense", "huge"
+	if err := content.SaveSettings(s.app, st); err != nil {
+		t.Fatal(err)
+	}
+	a := link.FindString(s.get("/cart").Body.String())
+	if strings.Contains(a, "target=") || !strings.Contains(a, "bg-primary") || !strings.Contains(a, "h-12") {
+		t.Fatalf("same-window button with fallback look expected, got %s", a)
 	}
 }
 
@@ -261,7 +345,7 @@ func TestCabinetFlows(t *testing.T) {
 		t.Fatalf("bad login = %d", rec.Code)
 	}
 	sess := signIn(t, s)
-	for _, p := range []string{"/cabinet", "/cabinet/cases", "/cabinet/services", "/cabinet/articles", "/cabinet/leads", "/cabinet/settings", "/cabinet/cases/new"} {
+	for _, p := range []string{"/cabinet", "/cabinet/cases", "/cabinet/services", "/cabinet/articles", "/cabinet/settings", "/cabinet/cases/new"} {
 		if rec := s.get(p, sess); rec.Code != http.StatusOK {
 			t.Fatalf("GET %s = %d", p, rec.Code)
 		}
@@ -317,13 +401,16 @@ func TestCabinetFlows(t *testing.T) {
 		t.Fatalf("settings %+v", st)
 	}
 
-	// contact form stores a lead
-	rec = s.do("POST", "/contact", form(url.Values{"name": {"Bob"}, "contact": {"bob@example.test"}, "message": {"Hi"}}), nil)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("lead = %d", rec.Code)
+	if rec := s.get("/cabinet/leads", sess); rec.Code != http.StatusNotFound {
+		t.Fatalf("/cabinet/leads = %d, want 404 (nothing is collected)", rec.Code)
 	}
-	if n, _ := s.app.CountRecords("leads"); n != 1 {
-		t.Fatalf("leads = %d", n)
+	// the contact button look is saved from the settings form
+	rec = s.do("POST", "/cabinet/settings", form(url.Values{"brand_name": {"Acme"}, "contact_url": {"https://t.me/acme"}, "contact_label": {"Telegram"}, "contact_variant": {"secondary"}, "contact_size": {"default"}, "contact_new_window": {"1"}}), nil, sess)
+	if st, _ := content.LoadSettings(s.app); rec.Code != http.StatusSeeOther || st.ContactVariant != "secondary" || st.ContactSize != "default" || !st.ContactNewWindow {
+		t.Fatalf("button settings = %d %+v", rec.Code, st)
+	}
+	if page := s.get("/cabinet/settings", sess).Body.String(); !strings.Contains(page, `id="contact-preview"`) || !strings.Contains(page, `id="button-classes"`) {
+		t.Fatal("settings page misses the button preview")
 	}
 
 	// sign-out invalidates the token

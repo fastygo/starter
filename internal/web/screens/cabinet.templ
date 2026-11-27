@@ -5,6 +5,7 @@ import (
 	"github.com/ui8kit/codegen/generated/templ/icons"
 	"github.com/ui8kit/codegen/generated/templ/ui/box"
 	"github.com/ui8kit/codegen/generated/templ/ui/button"
+	"github.com/ui8kit/codegen/generated/templ/ui/checkbox"
 	"github.com/ui8kit/codegen/generated/templ/ui/form"
 	"github.com/ui8kit/codegen/generated/templ/ui/input"
 	"github.com/ui8kit/codegen/generated/templ/ui/label"
@@ -211,8 +212,33 @@ templ SettingsScreen(p Page, s SettingsForm) {
 				@c.Text(c.TextProps{Size: "sm", TextProps: text.TextProps{Class: "text-muted-foreground"}}) {
 					{ p.T("settings.contact_help") }
 				}
-				@settingsInput("contact_label", p.T("settings.contact_label"), s.ContactLabel, false, "40")
 				@settingsInput("contact_url", p.T("settings.contact_url"), s.ContactURL, false, "500")
+				@settingsInput("contact_label", p.T("settings.contact_label"), s.ContactLabel, false, "40")
+				@c.Grid(c.GridProps{Cols: "1", BoxProps: box.BoxProps{Class: "gap-4 sm:grid-cols-2"}}) {
+					@settingsSelect("contact_variant", p.T("settings.contact_variant"), s.ContactVariant, buttonVariantOptions(p))
+					@settingsSelect("contact_size", p.T("settings.contact_size"), s.ContactSize, buttonSizeOptions(p))
+				}
+				@c.Group(c.GroupProps{Gap: "2"}) {
+					@c.Checkbox(c.CheckboxProps{CheckboxProps: checkbox.CheckboxProps{ID: "s-contact_new_window", Name: "contact_new_window", Value: strPtr("1"), Checked: s.ContactNewWindow}})
+					@c.Label(c.LabelProps{LabelProps: label.LabelProps{For: "s-contact_new_window"}}) {
+						{ p.T("settings.contact_new_window") }
+					}
+				}
+				@c.Text(c.TextProps{Size: "xs", TextProps: text.TextProps{Class: "text-muted-foreground"}}) {
+					{ p.T("settings.contact_new_window_help") }
+				}
+				@c.Stack(c.StackProps{Align: "stretch", Gap: "2", BoxProps: box.BoxProps{Class: "max-w-sm rounded bg-card p-4 inset-ring inset-ring-border"}}) {
+					@c.Text(c.TextProps{Size: "xs", Weight: "semibold", TextProps: text.TextProps{Class: "text-muted-foreground"}}) {
+						{ p.T("settings.contact_preview") }
+					}
+					@templ.JSONScript("button-classes", buttonClasses())
+					@c.LinkButton(c.LinkButtonProps{Variant: s.ContactVariant, Size: s.ContactSize, LinkProps: link.LinkProps{Href: previewHref(s.ContactURL), External: s.ContactNewWindow, Class: "w-full", Attrs: templ.Attributes{"id": "contact-preview", "data-default-label": p.T("store.contact")}}}) {
+						@icons.LucideIcon(icons.LucideIconProps{Name: "send"})
+						@c.Inline(c.InlineProps{TextProps: text.TextProps{Class: "ml-2", Attrs: templ.Attributes{"data-preview-label": "true"}}}) {
+							{ previewLabel(p, s.ContactLabel) }
+						}
+					}
+				}
 			}
 			@c.Grid(c.GridProps{Cols: "1", BoxProps: box.BoxProps{Class: "gap-4 sm:grid-cols-2"}}) {
 				@settingsInput("currency", p.T("settings.currency"), s.Currency, false, "3")
@@ -237,34 +263,11 @@ templ settingsInput(name, lbl, value string, required bool, max string) {
 	}
 }
 
-// LeadsScreen lists contact-form submissions (corporate).
-templ LeadsScreen(p Page, leads []view.Lead) {
-	@CabinetShell(p) {
-		@c.Title(c.TitleProps{As: "1", Size: "3xl", Weight: "bold"}) {
-			{ p.T("section.leads") }
+templ settingsSelect(name, lbl, value string, opts []selectfield.SelectOptionItem) {
+	@c.Stack(c.StackProps{Align: "stretch", Gap: "2"}) {
+		@c.Label(c.LabelProps{LabelProps: label.LabelProps{For: "s-" + name}}) {
+			{ lbl }
 		}
-		if len(leads) == 0 {
-			@c.Text(c.TextProps{TextProps: text.TextProps{Class: "rounded bg-muted p-8 text-center text-muted-foreground"}}) {
-				{ p.T("cabinet.empty") }
-			}
-		} else {
-			@c.List(c.ListProps{BoxProps: box.BoxProps{Class: "flex flex-col gap-4"}}) {
-				for _, l := range leads {
-					@c.ListItem(c.ListItemProps{BoxProps: box.BoxProps{Class: "flex flex-col gap-2 rounded bg-card p-6 inset-ring inset-ring-border"}}) {
-						@c.Group(c.GroupProps{Justify: "between", Gap: "4", BoxProps: box.BoxProps{Class: "flex-wrap"}}) {
-							@c.Text(c.TextProps{Weight: "semibold"}) {
-								{ l.Name + " \u00b7 " + l.Contact }
-							}
-							@c.Text(c.TextProps{Size: "xs", TextProps: text.TextProps{Class: "text-muted-foreground"}}) {
-								{ l.Date }
-							}
-						}
-						@c.Text(c.TextProps{Size: "sm", TextProps: text.TextProps{Class: "whitespace-pre-line text-muted-foreground"}}) {
-							{ l.Message }
-						}
-					}
-				}
-			}
-		}
+		@c.Select(c.SelectProps{SelectProps: selectfield.SelectProps{ID: "s-" + name, Name: name, Value: value, Options: opts}})
 	}
 }

@@ -25,7 +25,7 @@ func TestSections(t *testing.T) {
 	if _, ok := Find(Blog, "products"); ok {
 		t.Fatal("blog must not have products")
 	}
-	if !HasCart(Shop) || HasCart(Corporate) || !HasLeads(Corporate) || HasLeads(Shop) {
+	if !HasCart(Shop) || HasCart(Corporate) || !HasContactPage(Corporate) || HasContactPage(Shop) {
 		t.Fatal("feature flags")
 	}
 }

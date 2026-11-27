@@ -6,17 +6,16 @@ package view
 
 // Site is the brand and navigation every page shares.
 type Site struct {
-	Brand     string
-	Tagline   string
-	About     string
-	Lang      string
-	Preset    string
-	BaseURL   string
-	Nav       []NavLink
-	Contact   Contact
-	HasCart   bool
-	CartCount int
-	Year      int
+	Brand   string
+	Tagline string
+	About   string
+	Lang    string
+	Preset  string
+	BaseURL string
+	Nav     []NavLink
+	Contact Contact
+	HasCart bool
+	Year    int
 }
 
 // NavLink is one header or footer link. Label is display text.
@@ -30,10 +29,20 @@ type NavLink struct {
 // Contact is the one seller contact link set in the cabinet. Href is empty
 // until the owner sets it.
 type Contact struct {
-	Label   string
-	Href    string
-	Prefill string // "mailto", "whatsapp" or "": how the order message can travel
+	Label     string // button text; empty = the dictionary default
+	Href      string
+	Prefill   string // "mailto", "whatsapp" or "": how the order message can travel
+	Variant   string // UI8Kit link-button variant
+	Size      string // UI8Kit link-button size
+	NewWindow bool   // target=_blank rel="noopener noreferrer"
 }
+
+// Contact button looks: the UI8Kit link-button recipe (ui/kit/compose) and
+// the values of the settings migration.
+var (
+	ButtonVariants = []string{"default", "secondary", "outline"}
+	ButtonSizes    = []string{"sm", "default", "lg"}
+)
 
 // Image is a cover. Src is empty when the record has none.
 type Image struct {
@@ -71,43 +80,20 @@ type Detail struct {
 	Product  bool
 }
 
-// CartLine is one priced line of the cart (prices from the DB).
-type CartLine struct {
-	Slug  string
-	Title string
-	Href  string
-	Qty   int
-	Price string
-	Total string
-	Image Image
+// CatalogItem is one product the browser cart may hold. The cart page
+// embeds the catalog as JSON, so prices always come from the database and
+// the browser keeps only slugs and quantities (sessionStorage).
+type CatalogItem struct {
+	Title string `json:"title"`
+	Href  string `json:"href"`
+	Price int64  `json:"price"`
+	Image string `json:"image,omitempty"`
 }
 
-// Cart is the cart page.
-type Cart struct {
-	Lines []CartLine
-	Total string
-	Count int
-}
-
-// Order is the order request page: the message the buyer copies and the
-// one contact button. Buyer values are echoed back, never stored.
-type Order struct {
-	Cart        Cart
-	Message     string
-	Template    string
-	Subject     string
-	ContactHref string
-	BuyerName   string
-	BuyerReach  string
-	BuyerNote   string
-}
-
-// Lead is one contact-form submission (corporate preset).
-type Lead struct {
-	Name    string
-	Contact string
-	Message string
-	Date    string
+// Catalog is the cart page data for app.js.
+type Catalog struct {
+	Money    any                    `json:"money"`
+	Products map[string]CatalogItem `json:"products"`
 }
 
 // Row is one record in a cabinet list.

@@ -5,13 +5,11 @@ import (
 	"github.com/ui8kit/codegen/generated/templ/icons"
 	"github.com/ui8kit/codegen/generated/templ/ui/box"
 	"github.com/ui8kit/codegen/generated/templ/ui/button"
-	"github.com/ui8kit/codegen/generated/templ/ui/form"
 	"github.com/ui8kit/codegen/generated/templ/ui/image"
 	"github.com/ui8kit/codegen/generated/templ/ui/input"
 	"github.com/ui8kit/codegen/generated/templ/ui/label"
 	"github.com/ui8kit/codegen/generated/templ/ui/link"
 	"github.com/ui8kit/codegen/generated/templ/ui/text"
-	"github.com/ui8kit/codegen/generated/templ/ui/textarea"
 
 	"github.com/fastygo/starter/ui/blocks"
 )
@@ -104,22 +102,22 @@ templ DetailScreen(p Page, d Detail) {
 								@c.Badge(c.BadgeProps{Variant: "secondary", TextProps: text.TextProps{Class: "self-start"}}) {
 									{ p.T("product.in_stock") }
 								}
-								@form.Form(form.FormProps{Method: "post", Action: "/cart/add", Class: "flex flex-col gap-4"}) {
-									@input.Input(input.InputProps{Type: "hidden", Name: "slug", Value: strPtr(d.Item.Slug)})
+								@c.Text(c.TextProps{Size: "sm", TextProps: text.TextProps{Class: "text-muted-foreground", Attrs: templ.Attributes{"data-js-hide": "true"}}}) {
+									{ p.T("cart.needs_js") }
+								}
+								@c.Stack(c.StackProps{Align: "stretch", Gap: "4", BoxProps: box.BoxProps{Attrs: templ.Attributes{"hidden": "true", "data-js-show": "true"}}}) {
 									@c.Label(c.LabelProps{LabelProps: label.LabelProps{For: "qty"}}) {
 										{ p.T("cart.qty") }
 									}
-									@c.Input(c.InputProps{InputProps: input.InputProps{Type: "number", ID: "qty", Name: "qty", Value: strPtr("1"), Min: "1", Max: "99", Class: "w-24"}})
-									@c.Button(c.ButtonProps{Size: "lg", ButtonProps: button.ButtonProps{Type: "submit", Class: "w-full"}}) {
+									@c.Input(c.InputProps{InputProps: input.InputProps{Type: "number", ID: "qty", Value: strPtr("1"), Min: "1", Max: "99", Class: "w-24"}})
+									@c.Button(c.ButtonProps{Size: "lg", ButtonProps: button.ButtonProps{Type: "button", Class: "w-full", Attrs: templ.Attributes{"data-add-to-cart": d.Item.Slug, "data-qty-input": "qty"}}}) {
 										@icons.LucideIcon(icons.LucideIconProps{Name: "shopping-cart"})
 										@c.Inline(c.InlineProps{TextProps: text.TextProps{Class: "ml-2"}}) {
 											{ p.T("cart.add") }
 										}
 									}
-								}
-								if d.InCart > 0 {
-									@c.Link(c.LinkProps{Size: "sm", LinkProps: link.LinkProps{Href: "/cart"}}) {
-										{ p.T("cart.in_cart") + " " + itoa(d.InCart) }
+									@c.Link(c.LinkProps{Size: "sm", LinkProps: link.LinkProps{Href: "/cart", Attrs: templ.Attributes{"hidden": "true", "data-in-cart": d.Item.Slug, "data-in-cart-label": p.T("cart.in_cart")}}}) {
+										{ p.T("cart.in_cart") }
 									}
 								}
 							} else {
@@ -145,9 +143,9 @@ func detailGrid(product bool) string {
 
 func strPtr(s string) *string { return &s }
 
-// ContactScreen is the corporate contact page: a lead form stored in the
-// leads collection (rate limited, honeypot field).
-templ ContactScreen(p Page, f ContactForm) {
+// ContactScreen is the corporate contact page: the about text and the ONE
+// contact button. There is no form: the site collects nothing from visitors.
+templ ContactScreen(p Page) {
 	@Layout(p) {
 		@Wrap("py-12") {
 			@c.Grid(c.GridProps{Cols: "1", BoxProps: box.BoxProps{Class: "gap-12 lg:grid-cols-2"}}) {
@@ -158,46 +156,8 @@ templ ContactScreen(p Page, f ContactForm) {
 					@c.Text(c.TextProps{Size: "lg", TextProps: text.TextProps{Class: "text-muted-foreground"}}) {
 						{ p.T("contact.lead") }
 					}
-					if p.Site.Contact.Href != "" {
-						@c.Box(c.BoxProps{BoxProps: box.BoxProps{Class: "mt-4"}}) {
-							@blocks.ContactCard(p.contactCard())
-						}
-					}
 				}
-				if f.Sent {
-					@blocks.EmptyState(blocks.EmptyStateProps{Icon: "circle-check", Title: p.T("contact.sent_title"), Text: p.T("contact.sent_text"), ActionLabel: p.T("nav.home"), ActionHref: "/"})
-				} else {
-					@c.Card(c.CardProps{}) {
-						@form.Form(form.FormProps{Method: "post", Action: "/contact", Class: "flex flex-col gap-4"}) {
-							if f.Error != "" {
-								@c.Text(c.TextProps{Size: "sm", TextProps: text.TextProps{Class: "rounded bg-destructive/10 p-4 text-destructive", Attrs: templ.Attributes{"role": "alert"}}}) {
-									{ f.Error }
-								}
-							}
-							@c.Label(c.LabelProps{LabelProps: label.LabelProps{For: "lead-name"}}) {
-								{ p.T("contact.name") }
-							}
-							@c.Input(c.InputProps{InputProps: input.InputProps{ID: "lead-name", Name: "name", Value: strPtr(f.Name), Required: true, Attrs: templ.Attributes{"maxlength": "120", "autocomplete": "name"}}})
-							@c.Label(c.LabelProps{LabelProps: label.LabelProps{For: "lead-contact"}}) {
-								{ p.T("contact.reach") }
-							}
-							@c.Input(c.InputProps{InputProps: input.InputProps{ID: "lead-contact", Name: "contact", Value: strPtr(f.Contact), Required: true, Attrs: templ.Attributes{"maxlength": "200"}}})
-							@c.Label(c.LabelProps{LabelProps: label.LabelProps{For: "lead-message"}}) {
-								{ p.T("contact.message") }
-							}
-							@c.Textarea(c.TextareaProps{TextareaProps: textarea.TextareaProps{ID: "lead-message", Name: "message", Value: f.Message, Rows: "6", Class: "h-auto py-2", Attrs: templ.Attributes{"maxlength": "4000"}}})
-							@c.Box(c.BoxProps{BoxProps: box.BoxProps{Class: "hidden", Attrs: templ.Attributes{"aria-hidden": "true"}}}) {
-								@input.Input(input.InputProps{ID: "lead-website", Name: "website", Attrs: templ.Attributes{"tabindex": "-1", "autocomplete": "off"}})
-							}
-							@c.Text(c.TextProps{Size: "xs", TextProps: text.TextProps{Class: "text-muted-foreground"}}) {
-								{ p.T("contact.privacy") }
-							}
-							@c.Button(c.ButtonProps{Size: "lg", ButtonProps: button.ButtonProps{Type: "submit"}}) {
-								{ p.T("contact.send") }
-							}
-						}
-					}
-				}
+				@blocks.ContactCard(p.contactCard())
 			}
 		}
 	}

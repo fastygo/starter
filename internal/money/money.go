@@ -16,36 +16,51 @@ var symbols = map[string]struct {
 	"RUB": {"₽", false}, "KZT": {"₸", false}, "UAH": {"₴", false}, "TRY": {"₺", false},
 }
 
-// Format renders minor units in currency for lang ("en" uses 1,490.50;
-// other languages use 1 490,50 with a no-break space).
+// Spec is how prices look for a currency and language. The browser cart
+// (app.js) formats totals with the same rules as Format.
+type Spec struct {
+	Prefix    string `json:"prefix"`
+	Suffix    string `json:"suffix"`
+	Thousands string `json:"thousands"`
+	Decimal   string `json:"decimal"`
+}
+
+// SpecFor returns the price format of currency for lang ("en" uses
+// 1,490.50; other languages use 1 490,50 with a no-break space).
+func SpecFor(currency, lang string) Spec {
+	sp := Spec{Thousands: ",", Decimal: "."}
+	if lang != "" && lang != "en" {
+		sp.Thousands, sp.Decimal = "\u00a0", ","
+	}
+	cur := strings.ToUpper(currency)
+	if v, ok := symbols[cur]; ok {
+		if v.prefix {
+			sp.Prefix = v.sym
+		} else {
+			sp.Suffix = "\u00a0" + v.sym
+		}
+	} else if cur != "" {
+		sp.Suffix = "\u00a0" + cur
+	}
+	return sp
+}
+
+// Format renders minor units in currency for lang (see SpecFor).
 func Format(minor int64, currency, lang string) string {
+	sp := SpecFor(currency, lang)
 	neg := minor < 0
 	if neg {
 		minor = -minor
 	}
 	whole, frac := minor/100, minor%100
-	thousands, decimal := ",", "."
-	if lang != "" && lang != "en" {
-		thousands, decimal = "\u00a0", ","
-	}
-	s := group(strconv.FormatInt(whole, 10), thousands)
+	s := group(strconv.FormatInt(whole, 10), sp.Thousands)
 	if frac != 0 {
-		s += decimal + pad2(frac)
+		s += sp.Decimal + pad2(frac)
 	}
 	if neg {
 		s = "-" + s
 	}
-	cur := strings.ToUpper(currency)
-	if v, ok := symbols[cur]; ok {
-		if v.prefix {
-			return v.sym + s
-		}
-		return s + "\u00a0" + v.sym
-	}
-	if cur == "" {
-		return s
-	}
-	return s + "\u00a0" + cur
+	return sp.Prefix + s + sp.Suffix
 }
 
 func pad2(n int64) string {

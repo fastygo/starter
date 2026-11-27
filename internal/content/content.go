@@ -6,6 +6,7 @@ package content
 import (
 	"bytes"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -36,15 +37,20 @@ type Settings struct {
 	Brand        string
 	Tagline      string
 	About        string
-	ContactLabel string
+	ContactLabel string // the button text
 	ContactURL   string
-	Currency     string
-	Lang         string
+	// ContactVariant and ContactSize follow the UI8Kit link-button recipe;
+	// ContactNewWindow opens the link with target=_blank rel=noopener noreferrer.
+	ContactVariant   string
+	ContactSize      string
+	ContactNewWindow bool
+	Currency         string
+	Lang             string
 }
 
 // DefaultSettings are used before `site init` runs.
 func DefaultSettings() Settings {
-	return Settings{Preset: preset.Blog, Brand: "Starter", Currency: "USD", Lang: "en"}
+	return Settings{Preset: preset.Blog, Brand: "Starter", Currency: "USD", Lang: "en", ContactVariant: "default", ContactSize: "lg"}
 }
 
 // LoadSettings returns the settings record (defaults when there is none).
@@ -61,6 +67,9 @@ func LoadSettings(app core.App) (Settings, *core.Record) {
 	s.About = r.GetString("about")
 	s.ContactLabel = r.GetString("contact_label")
 	s.ContactURL = r.GetString("contact_url")
+	s.ContactVariant = or(r.GetString("contact_variant"), s.ContactVariant)
+	s.ContactSize = or(r.GetString("contact_size"), s.ContactSize)
+	s.ContactNewWindow = r.GetBool("contact_new_window")
 	s.Currency = or(r.GetString("currency"), s.Currency)
 	s.Lang = or(r.GetString("lang"), s.Lang)
 	return s, r
@@ -82,6 +91,12 @@ func SaveSettings(app core.App, s Settings) error {
 		}
 		s.ContactURL = u
 	}
+	if !slices.Contains(view.ButtonVariants, s.ContactVariant) {
+		s.ContactVariant = "default"
+	}
+	if !slices.Contains(view.ButtonSizes, s.ContactSize) {
+		s.ContactSize = "lg"
+	}
 	_, rec := LoadSettings(app)
 	if rec == nil {
 		col, err := app.FindCollectionByNameOrId("settings")
@@ -96,6 +111,9 @@ func SaveSettings(app core.App, s Settings) error {
 	rec.Set("about", strings.TrimSpace(s.About))
 	rec.Set("contact_label", strings.TrimSpace(s.ContactLabel))
 	rec.Set("contact_url", s.ContactURL)
+	rec.Set("contact_variant", s.ContactVariant)
+	rec.Set("contact_size", s.ContactSize)
+	rec.Set("contact_new_window", s.ContactNewWindow)
 	rec.Set("currency", strings.ToUpper(strings.TrimSpace(s.Currency)))
 	rec.Set("lang", strings.ToLower(strings.TrimSpace(s.Lang)))
 	return app.Save(rec)
@@ -106,8 +124,14 @@ func (s Settings) Contact() view.Contact {
 	if s.ContactURL == "" {
 		return view.Contact{}
 	}
-	return view.Contact{Label: s.ContactLabel, Href: s.ContactURL, Prefill: shop.Prefill(s.ContactURL)}
+	return view.Contact{
+		Label: s.ContactLabel, Href: s.ContactURL, Prefill: shop.Prefill(s.ContactURL),
+		Variant: s.ContactVariant, Size: s.ContactSize, NewWindow: s.ContactNewWindow,
+	}
 }
+
+// MoneySpec is the price format for the browser cart.
+func (s Settings) MoneySpec() money.Spec { return money.SpecFor(s.Currency, s.Lang) }
 
 // Price formats minor units with the site currency.
 func (s Settings) Price(minor int64) string { return money.Format(minor, s.Currency, s.Lang) }

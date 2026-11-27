@@ -70,6 +70,9 @@ type ContactCardProps struct {
 	ButtonLabel string
 	Href        string
 	Prefill     string
+	Variant     string // UI8Kit link-button variant (default, secondary, outline)
+	Size        string // UI8Kit link-button size (sm, default, lg)
+	NewWindow   bool   // target=_blank with rel="noopener noreferrer"
 	ButtonID    string
 	Subject     string
 	EmptyText   string
@@ -88,11 +91,11 @@ type EmptyStateProps struct {
 type OrderPanelProps struct {
 	Title       string
 	Help        string
-	Message     string
-	Template    string
 	CopyLabel   string
 	CopiedLabel string
 	FieldLabel  string
+	// Message lines (app.js builds the text in the browser).
+	Greeting, Items, Total, Name, Contact, Note string
 }
 
 // CabinetNavProps configures CabinetNav.

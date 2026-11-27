@@ -7,11 +7,18 @@ with [templ](https://templ.guide) and UI8Kit primitives, and three presets on on
 | Preset      | Public sections                      | Extras                                     |
 |-------------|--------------------------------------|--------------------------------------------|
 | `blog`      | Articles                             |                                            |
-| `corporate` | Services, Cases, Articles            | Contact form, requests (leads) in the cabinet |
-| `shop`      | Products, Articles                   | Cookie cart, order request message, one seller contact button |
+| `corporate` | Services, Cases, Articles            | Contact page with the one contact button   |
+| `shop`      | Products, Articles                   | Browser-only cart, order request message, one seller contact button |
 
-No Node, no SPA, no payments. The shop never stores orders: the buyer copies a
-ready message and sends it through the seller's single contact channel.
+No Node, no SPA, no payments.
+
+**Privacy by design, no banner needed.** Think of it as a static site with an
+editor's cabinet: public pages set no cookies, post nothing, store nothing about
+visitors and load nothing from other hosts. The shop cart lives in the browser
+tab (`sessionStorage`) and only builds an order request the buyer copies into
+the seller's single contact channel. Request logs are off by default
+(`SITE_ACCESS_LOG=off`). See [PRIVACY.md](PRIVACY.md) for every switch; enabling
+any of them requires updating the privacy policy and agreements first.
 
 ## Run locally (only Go 1.27 needed)
 
@@ -26,14 +33,15 @@ The demo cabinet login is printed on start and written to
 `pb_data/demo-credentials.txt` (mode 0600). Set `SITE_DEMO_PASSWORD` to choose it.
 
 - Site: <http://127.0.0.1:8090/>
-- Cabinet (admin and editor roles): <http://127.0.0.1:8090/cabinet>
+- Cabinet (admin and editor roles; the only place with a cookie): <http://127.0.0.1:8090/cabinet>
 - PocketBase admin (superuser): <http://127.0.0.1:8090/_/>, local only. In production
   it is reachable only through an SSH tunnel (see `deploy/README.md`).
 
 ## CLI
 
 ```sh
-site init --preset shop --brand "Acme Goods" --contact-url mailto:hi@acme.example --contact-label Email
+site init --preset shop --brand "Acme Goods" --contact-url https://t.me/acme \
+  --contact-label "Write us in Telegram" --contact-variant default --contact-size lg --contact-new-window
 site user add owner@acme.example --name Owner --role admin   # cabinet account
 site role grant editor@acme.example editor
 site superuser upsert root@acme.example '<password>'          # PocketBase superuser
@@ -46,7 +54,7 @@ site serve --http 127.0.0.1:8090                             # production
 ```sh
 make generate   # after editing *.templ (generated files are committed)
 make css        # after adding classes (downloads the Tailwind standalone CLI once)
-make verify     # gofmt, vet, test -race, govulncheck, templ diff
+make verify     # gofmt, vet, test -race, govulncheck, templ diff, privacy check
 make build      # bin/site
 ```
 

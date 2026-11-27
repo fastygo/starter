@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/pocketbase/pocketbase"
@@ -19,6 +20,7 @@ import (
 	"github.com/fastygo/starter/internal/content"
 	"github.com/fastygo/starter/internal/preset"
 	"github.com/fastygo/starter/internal/seed"
+	"github.com/fastygo/starter/internal/view"
 )
 
 func registerCommands(app *pocketbase.PocketBase, cfg config.Config) {
@@ -30,7 +32,8 @@ func registerCommands(app *pocketbase.PocketBase, cfg config.Config) {
 func migrate(app core.App) error { return app.RunAllMigrations() }
 
 func initCmd(app *pocketbase.PocketBase) *cobra.Command {
-	var p, brand, tagline, contactURL, contactLabel, currency, lang string
+	var p, brand, tagline, contactURL, contactLabel, contactVariant, contactSize, currency, lang string
+	var contactNewWindow bool
 	cmd := &cobra.Command{
 		Use:   "init",
 		Short: "Choose the preset (blog, corporate, shop) and set the brand and the one contact link",
@@ -51,8 +54,16 @@ func initCmd(app *pocketbase.PocketBase) *cobra.Command {
 			set(&st.Tagline, tagline, "tagline")
 			set(&st.ContactURL, contactURL, "contact-url")
 			set(&st.ContactLabel, contactLabel, "contact-label")
+			set(&st.ContactVariant, contactVariant, "contact-variant")
+			set(&st.ContactSize, contactSize, "contact-size")
+			if cmd.Flags().Changed("contact-new-window") {
+				st.ContactNewWindow = contactNewWindow
+			}
 			set(&st.Currency, currency, "currency")
 			set(&st.Lang, lang, "lang")
+			if !slices.Contains(view.ButtonVariants, st.ContactVariant) || !slices.Contains(view.ButtonSizes, st.ContactSize) {
+				return fmt.Errorf("contact button: variant must be one of %v, size one of %v", view.ButtonVariants, view.ButtonSizes)
+			}
 			if err := content.SaveSettings(app, st); err != nil {
 				return err
 			}
@@ -64,7 +75,10 @@ func initCmd(app *pocketbase.PocketBase) *cobra.Command {
 	cmd.Flags().StringVar(&brand, "brand", "", "brand name shown in the header")
 	cmd.Flags().StringVar(&tagline, "tagline", "", "one-line tagline (home hero title)")
 	cmd.Flags().StringVar(&contactURL, "contact-url", "", "the ONE contact link: https://t.me/..., https://wa.me/..., mailto:..., tel:...")
-	cmd.Flags().StringVar(&contactLabel, "contact-label", "", "name of the channel on the button, e.g. Telegram")
+	cmd.Flags().StringVar(&contactLabel, "contact-label", "", "button text, e.g. \"Write us in Telegram\"")
+	cmd.Flags().StringVar(&contactVariant, "contact-variant", "", "button variant: default | secondary | outline")
+	cmd.Flags().StringVar(&contactSize, "contact-size", "", "button size: sm | default | lg")
+	cmd.Flags().BoolVar(&contactNewWindow, "contact-new-window", false, "open the link in a new window (target=_blank rel=noopener noreferrer)")
 	cmd.Flags().StringVar(&currency, "currency", "", "ISO currency code for prices, e.g. USD, EUR, RUB")
 	cmd.Flags().StringVar(&lang, "lang", "", "page language code, e.g. en")
 	return cmd

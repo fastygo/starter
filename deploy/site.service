@@ -8,7 +8,11 @@ Wants=network-online.target
 Type=simple
 User=site
 Group=site
+# privacy default; the env file may override it only by a deliberate opt-in (PRIVACY.md)
+Environment=SITE_ACCESS_LOG=off
 EnvironmentFile=/etc/site/site.env
+# no per-request lines from this unit reach journald beyond info level
+LogLevelMax=info
 WorkingDirectory=/var/lib/site
 ExecStart=/usr/local/bin/site serve --http 127.0.0.1:8090
 Restart=on-failure

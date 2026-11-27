@@ -21,7 +21,20 @@ const (
 	EnvAdminAllow     = "SITE_ADMIN_ALLOW"     // CIDRs allowed to reach /_/ and /api/ (default loopback)
 	EnvTrustedProxies = "SITE_TRUSTED_PROXIES" // CIDRs of reverse proxies allowed to set X-Forwarded-For
 	EnvDemoPassword   = "SITE_DEMO_PASSWORD"   // password of the local demo admin (dev only)
+	EnvAccessLog      = "SITE_ACCESS_LOG"      // off (default) | anon | full: request logs, see PRIVACY.md
 )
+
+// Access log modes. Enabling anything but AccessLogOff is a deliberate
+// decision that must be reflected in the site's legal documents.
+const (
+	AccessLogOff  = "off"  // no request logs are written by the app
+	AccessLogAnon = "anon" // request logs without client IPs, 3 days
+	AccessLogFull = "full" // request logs with client IPs, 7 days
+)
+
+// DefaultAccessLog is the mode when SITE_ACCESS_LOG is unset. CI checks
+// that it stays off (scripts/privacy-check.sh).
+const DefaultAccessLog = AccessLogOff
 
 // Config is the parsed environment.
 type Config struct {
@@ -31,6 +44,7 @@ type Config struct {
 	AdminAllow []netip.Prefix
 	Trusted    []netip.Prefix
 	DemoPass   string
+	AccessLog  string // off | anon | full
 }
 
 // Load parses the environment with getenv (os.Getenv in production).
@@ -43,6 +57,10 @@ func Load(getenv func(string) string) (Config, error) {
 		Preset:     strings.TrimSpace(strings.ToLower(getenv(EnvPreset))),
 		BaseURL:    strings.TrimRight(strings.TrimSpace(getenv(EnvBaseURL)), "/"),
 		DemoPass:   getenv(EnvDemoPassword),
+		AccessLog:  strings.ToLower(strings.TrimSpace(getenv(EnvAccessLog))),
+	}
+	if c.AccessLog == "" {
+		c.AccessLog = DefaultAccessLog
 	}
 	allow := getenv(EnvAdminAllow)
 	if strings.TrimSpace(allow) == "" {
@@ -62,6 +80,11 @@ func Load(getenv func(string) string) (Config, error) {
 func (c Config) Validate() error {
 	if c.Preset != "" && !preset.Valid(c.Preset) {
 		return errors.New("config: " + EnvPreset + " must be blog, corporate or shop")
+	}
+	switch c.AccessLog {
+	case "", AccessLogOff, AccessLogAnon, AccessLogFull:
+	default:
+		return errors.New("config: " + EnvAccessLog + " must be off, anon or full")
 	}
 	if c.BaseURL != "" {
 		u, err := url.Parse(c.BaseURL)

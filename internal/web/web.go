@@ -6,6 +6,7 @@ package web
 
 import (
 	"io/fs"
+	"log"
 	"log/slog"
 	"net/http"
 	"path"
@@ -23,7 +24,6 @@ import (
 	"github.com/fastygo/starter/internal/i18n"
 	"github.com/fastygo/starter/internal/preset"
 	"github.com/fastygo/starter/internal/security"
-	"github.com/fastygo/starter/internal/shop"
 	"github.com/fastygo/starter/internal/view"
 	"github.com/fastygo/starter/internal/web/screens"
 	"github.com/fastygo/starter/internal/web/static"
@@ -35,17 +35,15 @@ type Server struct {
 	Cfg        config.Config
 	Dict       *i18n.Dict
 	LoginLimit *security.Limiter
-	LeadLimit  *security.Limiter
 	Now        func() time.Time
 }
 
-// New returns a server with the default limits (sign-in 5/min, contact
-// form 5 per 10 min, per client IP).
+// New returns a server with the default sign-in limit (5/min per client IP,
+// kept in memory only).
 func New(app core.App, cfg config.Config, dict *i18n.Dict) *Server {
 	return &Server{
 		App: app, Cfg: cfg, Dict: dict,
 		LoginLimit: security.NewLimiter(5, time.Minute),
-		LeadLimit:  security.NewLimiter(5, 10*time.Minute),
 		Now:        time.Now,
 	}
 }
@@ -72,13 +70,9 @@ func (s *Server) Register(r *Router) {
 		r.GET("/"+col, s.list(col))
 		r.GET("/"+col+"/{slug}", s.detail(col))
 	}
+	// Public pages are GET only: no visitor form posts anything.
 	r.GET("/contact", s.contact)
-	r.POST("/contact", s.post(s.contactPost))
 	r.GET("/cart", s.cart)
-	r.POST("/cart/add", s.post(s.cartAdd))
-	r.POST("/cart/update", s.post(s.cartUpdate))
-	r.GET("/checkout", s.checkout)
-	r.POST("/checkout", s.post(s.checkout))
 
 	s.registerCabinet(r)
 
@@ -147,15 +141,12 @@ func (s *Server) page(e *core.RequestEvent, st content.Settings, title, desc str
 	for _, sec := range preset.Sections(st.Preset) {
 		nav = append(nav, view.NavLink{Label: s.t(sec.Label), Href: sec.Path, Icon: sec.Icon, Current: cur == sec.Path || strings.HasPrefix(cur, sec.Path+"/")})
 	}
-	if preset.HasLeads(st.Preset) {
+	if preset.HasContactPage(st.Preset) {
 		nav = append(nav, view.NavLink{Label: s.t("nav.contact"), Href: "/contact", Icon: "mail", Current: cur == "/contact"})
 	}
 	site := view.Site{
 		Brand: st.Brand, Tagline: st.Tagline, About: st.About, Lang: st.Lang, Preset: st.Preset,
 		BaseURL: s.baseURL(e), Nav: nav, Contact: st.Contact(), HasCart: preset.HasCart(st.Preset), Year: s.Now().Year(),
-	}
-	if site.HasCart {
-		site.CartCount = s.readCart(e).Count()
 	}
 	return screens.Page{
 		Site: site, T: s.t, Nonce: security.NewNonce(), Title: title, Description: desc,
@@ -194,7 +185,9 @@ func (s *Server) notFound(e *core.RequestEvent) error {
 }
 
 func (s *Server) fail(e *core.RequestEvent, err error) error {
+	// path and error only: never the client IP or headers (see PRIVACY.md)
 	s.App.Logger().Error("request failed", slog.String("path", e.Request.URL.Path), slog.String("err", err.Error()))
+	log.Printf("site: request failed: %s: %v", e.Request.URL.Path, err)
 	return e.String(http.StatusInternalServerError, "Something went wrong. Please try again.\n")
 }
 
@@ -247,7 +240,7 @@ func (s *Server) media(e *core.RequestEvent) error {
 }
 
 func (s *Server) robots(e *core.RequestEvent) error {
-	body := "User-agent: *\nDisallow: /cabinet\nDisallow: /cart\nDisallow: /checkout\nSitemap: " + s.baseURL(e) + "/sitemap.xml\n"
+	body := "User-agent: *\nDisallow: /cabinet\nDisallow: /cart\nSitemap: " + s.baseURL(e) + "/sitemap.xml\n"
 	if !s.Cfg.Production {
 		body = "User-agent: *\nDisallow: /\n"
 	}
@@ -271,30 +264,10 @@ func (s *Server) sitemap(e *core.RequestEvent) error {
 			add(c.Href)
 		}
 	}
-	if preset.HasLeads(st.Preset) {
+	if preset.HasContactPage(st.Preset) {
 		add("/contact")
 	}
 	b.WriteString("</urlset>\n")
 	e.Response.Header().Set("Content-Type", "application/xml; charset=utf-8")
 	return e.Blob(http.StatusOK, "application/xml; charset=utf-8", []byte(b.String()))
-}
-
-// cart cookie
-
-const cartCookie = "site_cart"
-
-func (s *Server) readCart(e *core.RequestEvent) shop.Cart {
-	c, err := e.Request.Cookie(cartCookie)
-	if err != nil {
-		return shop.Cart{}
-	}
-	return shop.Decode(c.Value)
-}
-
-func (s *Server) writeCart(e *core.RequestEvent, c shop.Cart) {
-	ck := &http.Cookie{Name: cartCookie, Value: c.Encode(), Path: "/", HttpOnly: true, Secure: s.Cfg.Production, SameSite: http.SameSiteLaxMode, MaxAge: 30 * 24 * 3600}
-	if len(c.Lines) == 0 {
-		ck.MaxAge = -1
-	}
-	http.SetCookie(e.Response, ck)
 }

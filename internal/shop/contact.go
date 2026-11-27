@@ -1,3 +1,6 @@
+// Package shop holds the rules of the one seller contact link. The cart
+// itself lives in the browser (app.js, sessionStorage); the server never
+// stores or receives anything a visitor types.
 package shop
 
 import (
@@ -57,7 +60,8 @@ func Prefill(raw string) string {
 	return ""
 }
 
-// ContactHref adds the message to links that can carry it.
+// ContactHref adds the message to links that can carry it (app.js does the
+// same in the browser; kept for tests and server-side callers).
 func ContactHref(raw, subject, message string) string {
 	u, err := url.Parse(raw)
 	if err != nil {

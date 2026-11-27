@@ -70,8 +70,8 @@ var products = []item{
 
 var brands = map[string]content.Settings{
 	preset.Blog:      {Brand: "Northwind Journal", Tagline: "Notes on making things, one article at a time", About: "A small independent blog about craft, tools and the people behind them."},
-	preset.Corporate: {Brand: "Northwind Studio", Tagline: "We design and build websites that work", About: "A small studio for strategy, design and development. Based anywhere, working everywhere."},
-	preset.Shop:      {Brand: "Northwind Goods", Tagline: "Useful things for home and desk", About: "A small shop of everyday goods. Add items to the cart and send us the order request.", ContactLabel: "Email", ContactURL: "mailto:hello@example.com"},
+	preset.Corporate: {Brand: "Northwind Studio", Tagline: "We design and build websites that work", About: "A small studio for strategy, design and development. Based anywhere, working everywhere.", ContactLabel: "Email the studio", ContactURL: "mailto:studio@example.com", ContactVariant: "default", ContactSize: "lg"},
+	preset.Shop:      {Brand: "Northwind Goods", Tagline: "Useful things for home and desk", About: "A small shop of everyday goods. Add items to the cart and send us the order request.", ContactLabel: "Contact via Email", ContactURL: "mailto:hello@example.com", ContactVariant: "default", ContactSize: "lg"},
 }
 
 // Covers turns generated cover images on (tests switch it off for speed).
@@ -86,6 +86,7 @@ func Run(app core.App, name string, reset bool) (int, error) {
 		st.Brand, st.Tagline, st.About = b.Brand, b.Tagline, b.About
 		if st.ContactURL == "" || reset {
 			st.ContactLabel, st.ContactURL = b.ContactLabel, b.ContactURL
+			st.ContactVariant, st.ContactSize, st.ContactNewWindow = b.ContactVariant, b.ContactSize, false
 		}
 	}
 	st.Preset = name

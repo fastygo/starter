@@ -19,5 +19,5 @@ jobs:
           cache: true
       - name: build
         run: CGO_ENABLED=0 go build -o bin/site ./cmd/site
-      - name: verify (gofmt, vet, test -race, govulncheck, templ diff)
+      - name: verify (gofmt, vet, test -race, govulncheck, templ diff, privacy check)
         run: ./scripts/verify.sh
